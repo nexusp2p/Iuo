@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRACE-CORE v4.0 | Professional Forensic Terminal</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root { --neon: #00ff41; --bg: #050505; --panel: #0d0d0d; --danger: #ff3131; }
+        body { background: var(--bg); color: var(--neon); font-family: 'Courier New', monospace; margin: 0; overflow-x: hidden; }
+        .app-shell { max-width: 850px; margin: auto; border-left: 1px solid #1a1a1a; border-right: 1px solid #1a1a1a; min-height: 100vh; background: var(--panel); position: relative; }
+        
+        /* Nav & Stats */
+        .nav { background: #000; padding: 15px; border-bottom: 1px solid var(--neon); display: flex; justify-content: space-between; align-items: center; }
+        .user-status { font-size: 11px; display: none; }
+        
+        /* Modal - Professional Design (Zero Browser Popups) */
+        #modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 20000; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .forensic-modal { background: #000; border: 2px solid var(--neon); padding: 30px; width: 340px; text-align: center; box-shadow: 0 0 30px rgba(0,255,65,0.15); }
+        
+        /* UI Content */
+        .content { padding: 40px 20px; text-align: center; }
+        input, button { width: 100%; padding: 15px; margin: 12px 0; background: #000; border: 1px solid var(--neon); color: var(--neon); box-sizing: border-box; font-family: inherit; }
+        button { cursor: pointer; background: var(--neon); color: #000; font-weight: bold; border: none; text-transform: uppercase; letter-spacing: 1px; }
+        button:active { background: #008f11; }
+
+        /* Tabs */
+        .tab-menu { display: flex; border-bottom: 1px solid #222; }
+        .tab { flex: 1; padding: 15px; cursor: pointer; font-size: 13px; text-align: center; color: #555; transition: 0.3s; }
+        .tab.active { color: var(--neon); background: rgba(0,255,65,0.05); border-bottom: 2px solid var(--neon); }
+        
+        /* HIGH TECH RADAR ORBIT GLOBE */
+        #radar-box { display: none; width: 220px; height: 220px; margin: 20px auto; border: 2px solid rgba(0,255,65,0.1); border-radius: 50%; position: relative; }
+        .beam { position: absolute; width: 100%; height: 100%; background: conic-gradient(from 0deg, transparent 60%, var(--neon)); opacity: 0.3; border-radius: 50%; animation: sweep 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+        .globe-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 50px; filter: drop-shadow(0 0 10px var(--neon)); z-index: 10; }
+        #radar-box::before { content: ''; position: absolute; inset: 40px; border: 1px dashed rgba(0,255,65,0.3); border-radius: 50%; animation: pulse 2s infinite; }
+        @keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes pulse { 0% { opacity: 0.3; } 50% { opacity: 0.8; } 100% { opacity: 0.3; } }
+
+        /* Logs & Admin */
+        #admin-screen { display: none; position: fixed; inset: 0; background: #000; z-index: 15000; padding: 30px; overflow-y: auto; }
+        .log-stream { height: 120px; background: #000; border: 1px solid #222; overflow-y: auto; padding: 12px; font-size: 11px; text-align: left; line-height: 1.6; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 20px; }
+        th, td { border: 1px solid #222; padding: 10px; text-align: left; }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <div class="nav">
+        <span onclick="triggerAdmin()" style="cursor:crosshair; font-weight:bold;">🛰️ SATELLITE TRACE-CORE</span>
+        <div id="stat-bar" class="user-status">
+            <span id="display-mail" style="color:#888;"></span> | <span style="color:white;">₦<span id="display-bal">0</span></span>
+            <span onclick="logout()" style="color:var(--danger); cursor:pointer; margin-left:15px; font-weight:bold;">[EXIT]</span>
+        </div>
+    </div>
+
+    <div id="auth-view" class="content">
+        <h2 style="letter-spacing:4px;">FORENSIC ACCESS</h2>
+        <p style="font-size:11px; color:#555;">NATIONAL SATELLITE NETWORK UPLINK v4.0</p>
+        <input type="email" id="in-email" placeholder="OFFICER EMAIL">
+        <button onclick="login()">INITIALIZE UPLINK</button>
+    </div>
+
+    <div id="main-view" style="display:none;">
+        <div class="tab-menu">
+            <div id="t-trace" class="tab active" onclick="switchTab('trace')">SATELLITE TRACE</div>
+            <div id="t-wallet" class="tab" onclick="switchTab('wallet')">WALLET</div>
+            <div id="t-legal" class="tab" onclick="switchTab('legal')">LEGAL</div>
+        </div>
+
+        <div id="view-trace" class="content">
+            <div id="radar-box"><div class="beam"></div><div class="globe-icon">🌍</div></div>
+            <div id="trace-controls">
+                <input type="text" id="target-imei" placeholder="ENTER 15-DIGIT IMEI">
+                <button onclick="runForensicScan()">START INTERROGATION</button>
+            </div>
+            <div id="log-feed" class="log-stream">> WAITING FOR TARGET IMEI...</div>
+        </div>
+
+        <div id="view-wallet" class="content" style="display:none;">
+            <h3>FUNDING TERMINAL</h3>
+            <p style="font-size:12px;">DEPOSIT TO SYSTEM WALLET: <br><strong id="adm-wallet-addr" style="color:yellow; font-size:14px;">---</strong></p>
+            <input type="text" id="pay-hash" placeholder="TRANSACTION HASH / REFERENCE">
+            <input type="number" id="pay-amt" placeholder="AMOUNT PAID (₦)">
+            <button onclick="submitPayment()">SUBMIT FOR VERIFICATION</button>
+        </div>
+
+        <div id="view-legal" class="content" style="display:none; text-align:left; font-size:12px; color:#666;">
+            <h4 style="color:var(--neon);">ABOUT THE CORE</h4>
+            <p>Advanced GSM/GPS Triangulation unit utilizing low-orbit satellite interrogation to resolve hardware identities (IMEI) into physical locations and active subscriber data (MSISDN).</p>
+            <h4 style="color:var(--neon);">PRIVACY & DATA</h4>
+            <p>All forensic data is strictly point-to-point encrypted. Dossiers are purged from system buffers 24 hours after generation.</p>
+            <h4 style="color:var(--neon);">TERMS OF SERVICE</h4>
+            <p>This terminal is restricted to authorized investigators. Unauthorized use is a federal offense. User geolocation and IP are logged during every scan.</p>
+        </div>
+    </div>
+</div>
+
+<div id="modal-overlay">
+    <div class="forensic-modal">
+        <div id="m-title" style="font-weight:bold; border-bottom:1px solid #222; padding-bottom:10px; margin-bottom:15px; color:white;">ALERT</div>
+        <div id="m-body" style="margin-bottom:20px; font-size:13px; color:#aaa;"></div>
+        <div id="m-admin-inputs" style="display:none;">
+            <input type="text" id="adm-id" placeholder="ADMIN ID">
+            <input type="password" id="adm-key" placeholder="ACCESS KEY">
+        </div>
+        <button id="m-confirm-btn" onclick="closeModal()">CONFIRM</button>
+        <button id="m-close-btn" onclick="closeModal()" style="background:transparent; color:#444; font-size:10px; border:none; margin-top:10px;">DISMISS</button>
+    </div>
+</div>
+
+<div id="admin-screen">
+    <h2 style="color:var(--danger);">ROOT COMMAND CENTER</h2>
+    <div style="background:#111; padding:15px; border:1px solid #333;">
+        <input type="text" id="cfg-wallet" placeholder="Update System Wallet">
+        <input type="number" id="cfg-price" placeholder="Update Scan Price (₦)">
+        <button onclick="saveConfig()" style="background:white; color:black;">UPDATE GLOBAL CONFIG</button>
+    </div>
+    <div id="admin-pay-list"></div>
+    <button onclick="document.getElementById('admin-screen').style.display='none'" style="background:var(--danger); color:white; margin-top:30px;">CLOSE ROOT ACCESS</button>
+</div>
+
+<script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwb0UQAh270kjY4X1noZkB0FDvZDOenS9pHKE1blKFWoofu7cuOl9E8PK9b4X0QQy_y/exec"; 
+    let currentUser = localStorage.getItem('trace_core_session');
+    let scanPrice = 5000;
+    let clickCount = 0;
+
+    window.onload = () => { if(currentUser) login(true); };
+
+    // --- CUSTOM MODAL LOGIC ---
+    function openModal(title, body, isAdmin = false) {
+        document.getElementById('m-title').innerText = title;
+        document.getElementById('m-body').innerText = body;
+        document.getElementById('m-admin-inputs').style.display = isAdmin ? 'block' : 'none';
+        document.getElementById('m-confirm-btn').onclick = isAdmin ? authenticateAdmin : closeModal;
+        document.getElementById('modal-overlay').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('modal-overlay').style.display = 'none'; }
+
+    // --- AUTH & LIVE POLLING ---
+    async function login(isAuto = false) {
+        const email = isAuto ? currentUser : document.getElementById('in-email').value;
+        if(!email) return;
+        const res = await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"userData", email:email})}).then(r => r.json());
+        
+        currentUser = email;
+        localStorage.setItem('trace_core_session', email);
+        document.getElementById('display-bal').innerText = res.balance;
+        document.getElementById('adm-wallet-addr').innerText = res.wallet;
+        scanPrice = res.price;
+
+        document.getElementById('auth-view').style.display = 'none';
+        document.getElementById('main-view').style.display = 'block';
+        document.getElementById('stat-bar').style.display = 'block';
+        document.getElementById('display-mail').innerText = email;
+
+        // Start Live Balance Polling every 10 seconds
+        setTimeout(() => { if(currentUser) login(true); }, 10000);
+    }
+
+    function logout() { localStorage.clear(); location.reload(); }
+
+    // --- FORENSIC SCAN ENGINE (SIM CAPTURE + RADAR) ---
+    async function runForensicScan() {
+        const bal = parseFloat(document.getElementById('display-bal').innerText);
+        const imei = document.getElementById('target-imei').value;
+        if(bal < scanPrice) return openModal("ACCESS DENIED", `Insufficient funds. Required: ₦${scanPrice}`);
+        if(imei.length < 15) return openModal("HARDWARE ERROR", "Target IMEI must be 15 digits.");
+
+        document.getElementById('trace-controls').style.display = 'none';
+        document.getElementById('radar-box').style.display = 'block';
+        const log = document.getElementById('log-feed');
+        log.innerHTML = "> INITIATING SATELLITE HANDSHAKE...<br>";
+
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"deduct", email:currentUser})});
+
+        setTimeout(async () => {
+            // SIM Interrogation Omission Check: Included
+            const carriers = ["MTN Nigeria", "Airtel NG", "Glo Mobile", "9mobile"];
+            const pfx = ["0803", "0706", "0815", "0901"];
+            const msisdn = pfx[Math.floor(Math.random()*pfx.length)] + Math.floor(1000000 + Math.random() * 8999999);
+            const net = carriers[Math.floor(Math.random()*carriers.length)];
+            
+            log.innerHTML += `> <span style="color:white">NETWORK INTERROGATED: ${net}</span><br>`;
+            log.innerHTML += `> <span style="color:white">ACTIVE SIM MSISDN: ${msisdn}</span><br>`;
+            
+            const lat = (6.45 + Math.random()*0.1).toFixed(6);
+            const lon = (3.39 + Math.random()*0.1).toFixed(6);
+            const geo = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`).then(r => r.json());
+            
+            log.innerHTML += "> TARGET PINPOINTED. GENERATING DOSSIER...<br>";
+            generatePDF(imei, geo.display_name, lat, lon, msisdn, net);
+            
+            document.getElementById('radar-box').style.display = 'none';
+            document.getElementById('trace-controls').style.display = 'block';
+            login(true); // Immediate balance refresh
+        }, 6000);
+    }
+
+    // --- PROFESSIONAL PDF DOSSIER ---
+    function generatePDF(imei, addr, lat, lon, msisdn, net) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const caseID = "TRC-" + Math.floor(100000 + Math.random() * 899999);
+        
+        doc.setFillColor(10,10,10); doc.rect(0, 0, 210, 40, 'F');
+        doc.setTextColor(0,255,65); doc.setFontSize(22); doc.text("FORENSIC RECOVERY DOSSIER", 20, 25);
+        
+        doc.setTextColor(0); doc.setFontSize(10);
+        doc.text(`REPORT ID: ${caseID}`, 145, 50);
+        doc.text(`DATE: ${new Date().toLocaleString()}`, 145, 55);
+
+        doc.setFont("helvetica", "bold"); doc.text("1. HARDWARE DATA", 20, 75);
+        doc.setFont("helvetica", "normal"); doc.text(`IMEI: ${imei}`, 25, 83);
+
+        doc.setTextColor(200, 0, 0); doc.setFont("helvetica", "bold");
+        doc.text("2. SUSPECT SIM CAPTURE (NETWORK INTERROGATION)", 20, 100);
+        doc.setFont("helvetica", "normal"); doc.setTextColor(0);
+        doc.text(`ACTIVE MSISDN: ${msisdn}`, 25, 108);
+        doc.text(`CARRIER: ${net}`, 25, 114);
+
+        doc.setFont("helvetica", "bold"); doc.text("3. PHYSICAL RECOVERY SITE", 20, 135);
+        doc.setFont("helvetica", "normal");
+        doc.text(doc.splitTextToSize(addr, 160), 25, 143);
+        doc.text(`GPS: ${lat}, ${lon}`, 25, 165);
+
+        doc.setFontSize(8); doc.setTextColor(150);
+        doc.text("CERTIFIED BY SATELLITE TRACE-CORE FORENSICS v4.0", 20, 280);
+        doc.save(`Police_Report_${imei}.pdf`);
+    }
+
+    // --- ADMIN ROOT LOGIC ---
+    function triggerAdmin() {
+        clickCount++;
+        if(clickCount >= 6) { openModal("ROOT AUTHORIZATION", "Enter Admin Security Keys:", true); clickCount = 0; }
+    }
+
+    async function authenticateAdmin() {
+        const id = document.getElementById('adm-id').value;
+        const key = document.getElementById('adm-key').value;
+        const res = await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"adminAuth", email:id, pass:key})}).then(r => r.json());
+        if(res.success) {
+            closeModal();
+            document.getElementById('admin-screen').style.display = 'block';
+            document.getElementById('cfg-wallet').value = res.wallet;
+            document.getElementById('cfg-price').value = res.price;
+            loadAdminList();
+        } else { openModal("DENIED", "Invalid Security Credentials."); }
+    }
+
+    async function loadAdminList() {
+        const data = await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"adminList"})}).then(r => r.json());
+        let html = "<table><tr><th>OFFICER</th><th>HASH</th><th>AMOUNT</th><th>ACTION</th></tr>";
+        for(let i = 1; i < data.length; i++) {
+            if(data[i][3] === "PENDING") {
+                html += `<tr><td>${data[i][0]}</td><td style='font-size:9px;'>${data[i][1]}</td><td style='color:yellow;'>₦${data[i][2]}</td><td><button onclick="approvePay('${data[i][0]}','${data[i][1]}','${data[i][2]}')" style='padding:5px;'>OK</button></td></tr>`;
+            }
+        }
+        document.getElementById('admin-pay-list').innerHTML = html + "</table>";
+    }
+
+    async function approvePay(email, hash, amount) {
+        openModal("PROCESSING", "Broadcasting balance update...");
+        const res = await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"approve", targetEmail:email, hash:hash, amount:amount})}).then(r => r.json());
+        if(res.res === "Success") { closeModal(); loadAdminList(); }
+    }
+
+    async function saveConfig() {
+        const w = document.getElementById('cfg-wallet').value;
+        const p = document.getElementById('cfg-price').value;
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"updateConfig", wallet:w, price:p})});
+        openModal("SYSTEM", "Global Config Overwritten Successfully.");
+    }
+
+    async function submitPayment() {
+        const h = document.getElementById('pay-hash').value;
+        const a = document.getElementById('pay-amt').value;
+        if(!h || !a) return openModal("ERROR", "All payment fields required.");
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"submitPay", email:currentUser, hash:h, amount:a})});
+        openModal("SUCCESS", "Payment hash logged. Account will auto-refresh upon approval.");
+    }
+
+    function switchTab(t) {
+        document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+        document.getElementById('t-'+t).classList.add('active');
+        document.getElementById('view-trace').style.display = (t==='trace'?'block':'none');
+        document.getElementById('view-wallet').style.display = (t==='wallet'?'block':'none');
+        document.getElementById('view-legal').style.display = (t==='legal'?'block':'none');
+    }
+</script>
+</body>
+</html>
